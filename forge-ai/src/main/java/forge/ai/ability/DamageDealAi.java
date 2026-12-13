@@ -1157,7 +1157,22 @@ public class DamageDealAi extends DamageAiBase {
         Iterable<Player> optionPlayers = IterableUtil.filter(options, Player.class);
         List<Player> oppPlayers = ai.getOpponents().filter(p -> IterableUtil.any(optionPlayers, p::equals));
 
-        // First priority: kill opponent creatures
+        // A resolution-time choice can win the game immediately. Prefer that over removal
+        // in a two-player game, but do not mistake prevented damage or infect for life loss.
+        if (ai.getGame().getPlayers().size() == 2 && oppPlayers.size() == 1
+                && !source.hasKeyword(Keyword.INFECT)
+                && !"OpponentGainLife".equals(sa.getParam("AILogic"))) {
+            final Player opponent = oppPlayers.get(0);
+            final int predictedDamage = noPrevention
+                    ? opponent.staticReplaceDamage(dmg, source, false)
+                    : ComputerUtilCombat.predictDamageTo(opponent, dmg, source, false);
+            if (opponent.canLoseLife() && !opponent.cantLoseForZeroOrLessLife()
+                    && predictedDamage > 0 && predictedDamage >= opponent.getLife()) {
+                return (T) opponent;
+            }
+        }
+
+        // First nonlethal priority: kill opponent creatures
         if (!oppCreatures.isEmpty()) {
             CardCollection killables = CardLists.filter(oppCreatures, c ->
                     (ComputerUtilCombat.getEnoughDamageToKill(c, dmg, source, false, noPrevention) <= dmg)

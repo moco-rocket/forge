@@ -150,4 +150,68 @@ public class DamageDealAiTest extends AITest {
         // AI should choose ally's worst creature before its own
         AssertJUnit.assertEquals("AI should target ally's creature before its own when mandatory", allyCreature, chosen);
     }
+    // Comet-like damage effects choose an entity during resolution, not at cast time.
+    private GameEntity chooseWithLethalOpponent(String protection, boolean noPrevention) {
+        return chooseDamageEntity(protection, noPrevention, "Mountain", 3);
+    }
+
+    private GameEntity chooseDamageEntity(String protection, boolean noPrevention, String sourceName, int life) {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        opponent.setLife(life, null);
+        Card bear = addCard("Grizzly Bears", opponent);
+        if (protection != null) {
+            addCard(protection, opponent);
+        }
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        Card source = addCard(sourceName, ai);
+        SpellAbility damageSa = new SpellAbility.EmptySa(ApiType.DealDamage, source, ai);
+        damageSa.putParam("NumDmg", "3");
+        if (noPrevention) {
+            damageSa.putParam("NoPrevention", "True");
+        }
+        List<GameEntity> options = new ArrayList<>();
+        options.add(bear);
+        options.add(opponent);
+        return SpellApiToAi.Converter.get(ApiType.DealDamage)
+                .chooseSingleEntity(ai, damageSa, options, false, null, null);
+    }
+
+    @Test
+    public void testChooseSingleEntityPrefersLethalOpponentOverCreature() {
+        AssertJUnit.assertTrue("Lethal damage to the only opponent should beat creature removal",
+                chooseWithLethalOpponent(null, false) instanceof Player);
+    }
+
+    @Test
+    public void testChooseSingleEntityRespectsCannotLose() {
+        AssertJUnit.assertTrue("Platinum Angel prevents a life-total win",
+                chooseWithLethalOpponent("Platinum Angel", false) instanceof Card);
+    }
+
+    @Test
+    public void testChooseSingleEntityRespectsDamagePrevention() {
+        AssertJUnit.assertTrue("Glacial Chasm prevents damage to the player",
+                chooseWithLethalOpponent("Glacial Chasm", false) instanceof Card);
+    }
+
+    @Test
+    public void testChooseSingleEntityUnpreventableLethal() {
+        AssertJUnit.assertTrue("Unpreventable lethal damage should beat creature removal",
+                chooseWithLethalOpponent("Glacial Chasm", true) instanceof Player);
+    }
+    @Test
+    public void testChooseSingleEntityNonlethalDamagePrefersRemoval() {
+        AssertJUnit.assertTrue("Three damage against four life is not lethal",
+                chooseDamageEntity(null, false, "Mountain", 4) instanceof Card);
+    }
+
+    @Test
+    public void testChooseSingleEntityInfectIsNotLifeLoss() {
+        AssertJUnit.assertTrue("Infect damage does not reduce opponent life",
+                chooseDamageEntity(null, false, "Ichorclaw Myr", 3) instanceof Card);
+    }
 }
