@@ -1,0 +1,17 @@
+variant,opponent,seed,baseline_seat,first_seat,status,winner_seat,turns,elapsed_ms
+base,boros-giox.dck,44,1,1,ok,1,7,9539
+base,boros-giox.dck,44,1,2,ok,1,6,8578
+base,boros-giox.dck,44,2,1,ok,1,6,14738
+base,boros-giox.dck,44,2,2,ok,2,6,9066
+base,jund-firefly.dck,44,1,1,ok,1,7,9462
+base,jund-firefly.dck,44,1,2,ok,1,8,10301
+base,jund-firefly.dck,44,2,1,ok,2,7,10648
+base,jund-firefly.dck,44,2,2,ok,2,7,11392
+torch,boros-giox.dck,44,1,1,ok,1,8,11663
+torch,boros-giox.dck,44,1,2,ok,2,10,15578
+torch,boros-giox.dck,44,2,1,ok,1,6,15132
+torch,boros-giox.dck,44,2,2,ok,2,6,9717
+torch,jund-firefly.dck,44,1,1,ok,2,7,12080
+torch,jund-firefly.dck,44,1,2,ok,2,9,13917
+torch,jund-firefly.dck,44,2,1,ok,2,7,9702
+torch,jund-firefly.dck,44,2,2,ok,2,7,5733
