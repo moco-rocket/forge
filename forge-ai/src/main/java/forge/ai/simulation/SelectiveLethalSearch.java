@@ -6,6 +6,9 @@ import forge.ai.ComputerUtilMana;
 import forge.game.Game;
 import forge.game.ability.ApiType;
 import forge.game.card.Card;
+import forge.game.combat.Combat;
+import forge.game.combat.CombatUtil;
+import forge.game.keyword.Keyword;
 import forge.game.cost.CostPartMana;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
@@ -41,19 +44,61 @@ public final class SelectiveLethalSearch {
         }
         PhaseType phase = game.getPhaseHandler().getPhase();
         Player opponent = ai.getWeakestOpponent();
-        if (opponent == null || opponent.getLife() > 10 || opponent.getLife() <= 0
+        if (opponent == null || opponent.getLife() <= 0
                 || opponent.cantLoseForZeroOrLessLife() || !opponent.canLoseLife()
                 || !(phase == PhaseType.MAIN1 || phase == PhaseType.MAIN2
                      || phase == PhaseType.COMBAT_DECLARE_BLOCKERS)
                 || ai.getCardsIn(ZoneType.Hand).size() > 5) {
             return false;
         }
-        for (Card card : ai.getCardsIn(ZoneType.Hand)) {
-            for (SpellAbility sa : card.getSpellAbilities()) {
-                if (simpleBurn(sa)) return true;
+        return estimatedReach(ai, opponent, phase) >= opponent.getLife();
+    }
+
+    // Cheap optimistic ranking of simple burn plus combat; not a proof or an
+    // upper bound for arbitrary Magic effects. Color requirements, blocks and
+    // trigger interactions are checked later by the actual search.
+    static int estimatedReach(Player ai, Player opponent, PhaseType phase) {
+        int combatPower = 0;
+        if (phase == PhaseType.MAIN1) {
+            for (Card creature : ai.getCreaturesInPlay()) {
+                if (CombatUtil.canAttack(creature, opponent)) {
+                    combatPower += Math.max(0, creature.getNetPower())
+                            * (creature.hasKeyword(Keyword.DOUBLE_STRIKE) ? 2 : 1);
+                }
+            }
+        } else if (phase == PhaseType.COMBAT_DECLARE_BLOCKERS) {
+            Combat combat = ai.getGame().getCombat();
+            if (combat != null) {
+                for (Card creature : combat.getAttackersOf(opponent)) {
+                    if (!combat.isBlocked(creature) || creature.hasKeyword(Keyword.TRAMPLE)) {
+                        combatPower += Math.max(0, creature.getNetPower())
+                                * (creature.hasKeyword(Keyword.DOUBLE_STRIKE) ? 2 : 1);
+                    }
+                }
             }
         }
-        return false;
+
+        int mana = Math.max(0, Math.min(40, ComputerUtilMana.getAvailableManaEstimate(ai)));
+        int[] best = new int[mana + 1];
+        boolean hasBurn = false;
+        for (Card card : ai.getCardsIn(ZoneType.Hand)) {
+            int[] next = best.clone();
+            for (SpellAbility sa : card.getSpellAbilities()) {
+                if (!simpleBurn(sa) || card.hasKeyword(Keyword.INFECT)) continue;
+                int cost = sa.getPayCosts().getTotalMana().getCMC();
+                if (cost > mana) continue;
+                hasBurn = true;
+                int damage = Integer.parseInt(sa.getParam("NumDmg"));
+                // Small allowance for potential spell-triggered combat buffs.
+                // Intentionally only a heuristic, not a guaranteed damage total.
+                if (combatPower > 0) damage += 2;
+                for (int m = cost; m <= mana; m++) {
+                    next[m] = Math.max(next[m], best[m - cost] + damage);
+                }
+            }
+            best = next; // One casting mode per physical card.
+        }
+        return hasBurn ? combatPower + best[mana] : 0;
     }
 
     public static SpellAbility choose(Player ai) {
