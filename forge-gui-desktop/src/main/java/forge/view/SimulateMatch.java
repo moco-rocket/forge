@@ -45,7 +45,57 @@ public class SimulateMatch {
 
     public static void simulate(String[] args) {
         FModel.initialize(null, null);
+        if (Arrays.asList(args).contains("-batch")) {
+            simulateBatch(args);
+        } else {
+            simulateInitialized(args);
+        }
+    }
 
+    // Each TSV row: seed, starting seat, deck1 filename, deck2 filename.
+    // Reuse only model initialization. Each job creates fresh registrations,
+    // resets the RNG and uses a fresh Match via the independent-game path.
+    private static void simulateBatch(String[] args) {
+        if (args.length != 5 || !"-D".equals(args[1]) || !"-batch".equals(args[3])) {
+            throw new IllegalArgumentException("Use sim -D deckDirectory -batch jobs.tsv");
+        }
+        final List<String> rows;
+        try {
+            rows = java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[4]));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (rows.isEmpty() || rows.size() > 100) {
+            throw new IllegalArgumentException("Batch must contain 1-100 jobs");
+        }
+        final List<String[]> jobs = new ArrayList<>();
+        for (String row : rows) {
+            String[] cols = row.split("\t", -1);
+            if (cols.length != 4 || !cols[0].matches("[0-9]+")
+                    || !Set.of("1", "2").contains(cols[1])) {
+                throw new IllegalArgumentException("Invalid batch row: " + row);
+            }
+            Long.parseLong(cols[0]);
+            for (int i = 2; i < 4; i++) {
+                if (!cols[i].endsWith(".dck") || cols[i].startsWith("-")
+                        || !new File(cols[i]).getName().equals(cols[i])
+                        || !new File(args[2], cols[i]).isFile()) {
+                    throw new IllegalArgumentException("Invalid batch deck: " + cols[i]);
+                }
+            }
+            jobs.add(cols);
+        }
+        for (int i = 0; i < jobs.size(); i++) {
+            String[] j = jobs.get(i);
+            System.out.println("Batch Begin: " + i + " " + j[0] + " " + j[1]);
+            simulateInitialized(new String[]{"sim", "-D", args[2], "-d", j[2], j[3],
+                    "-independent", "-n", "1", "-s", j[0], "-first", j[1],
+                    "-search", "off", "-mc", "off", "-c", "45", "-q"});
+            System.out.println("Batch End: " + i);
+        }
+    }
+
+    private static void simulateInitialized(String[] args) {
         System.out.println("Simulation mode");
         if (args.length < 4) {
             argumentHelp();

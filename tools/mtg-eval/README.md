@@ -35,3 +35,17 @@ Run test-lethal-sequence.sh for positive, high-life skip and nonlethal rejection
 
 ## Dynamic selective-search gate
 The fixed opponent life <= 10 gate is replaced by a cheap estimate of reach. A small multiple-choice knapsack over one mode per physical card estimates fixed burn affordable with ComputerUtilMana.getAvailableManaEstimate (capped at 40). Add current attack power (optimistic before blocks, unblocked or trampling attackers after blocks; no combat in MAIN2), including double strike, and a heuristic +2 per burn spell when attack power is positive to allow for spell triggers. This is not a mathematical upper bound: colored costs, blocks, prevention, conditional damage, alternate casting modes, additional triggers, land drops and arbitrary effects are not fully modeled. The gate only decides when to search; the prior copy-based winning-plan and legality checks still apply. Existing hand/candidate/depth limits and cooperative deadline remain. Three new tests check insufficient mana, opponent life above ten, and combat-phase reach.
+
+## Batched independent games
+The patched CLI accepts -batch JOBS.tsv (with -D supplied by the wrapper).
+Each row is seed, starting seat, deck1 filename, deck2 filename, separated by
+tabs. One JVM initializes FModel once; each job resets the RNG and builds new
+registrations and a new independent match. The mode is two-player Constructed,
+heuristic AI, no sideboarding, 45-second game timeout. At most 100 jobs per
+process. Use batch_benchmark.py with --batch-size 20 to bound failure scope.
+The manifest records deck hashes, job identity, outcomes and batch wall time.
+A missing marker, wrong seat, exception or timeout invalidates the entire
+affected batch. Do not infer draws from failures. Four repeated smoke jobs
+matched independent process results on winner, starting seat and turn count;
+this is not proof of full trace equivalence or absence of shared global state.
+Measured sequential wall time: 40.687 seconds fresh JVMs vs 15.905 seconds batch.
