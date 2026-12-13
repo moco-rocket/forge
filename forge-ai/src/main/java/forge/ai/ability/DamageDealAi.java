@@ -1093,14 +1093,16 @@ public class DamageDealAi extends DamageAiBase {
                             if (sa.usesTargeting() && ab.usesTargeting()) {
                                 // Ensure that the chained spell can target at least the same things (or more) as the current one
                                 TargetRestrictions tgtSa = sa.getTargetRestrictions();
-                                TargetRestrictions tgtAb = sa.getTargetRestrictions();
+                                TargetRestrictions tgtAb = ab.getTargetRestrictions();
                                 String[] validTgtsSa = tgtSa.getValidTgts();
                                 String[] validTgtsAb = tgtAb.getValidTgts();
-                                if (!Arrays.asList(validTgtsSa).containsAll(Arrays.asList(validTgtsAb))) {
+                                // The second spell must support every target category of the first.
+                                // Compare conservatively: do not infer equivalence of script predicates.
+                                if (!Arrays.asList(validTgtsAb).containsAll(Arrays.asList(validTgtsSa))
+                                        || (tgtSa.canTgtPlayer() && !tgtAb.canTgtPlayer())) {
                                     continue;
                                 }
 
-                                // FIXME: should it also check restrictions for targeting players?
                                 ManaCost costSa = sa.getPayCosts().getTotalMana();
                                 ManaCost costAb = ab.getPayCosts().getTotalMana(); // checked for null above
                                 ManaCost total = ManaCost.combine(costSa, costAb);

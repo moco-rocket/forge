@@ -214,4 +214,50 @@ public class DamageDealAiTest extends AITest {
         AssertJUnit.assertTrue("Infect damage does not reduce opponent life",
                 chooseDamageEntity(null, false, "Ichorclaw Myr", 3) instanceof Card);
     }
+    private boolean canChainDamage(String first, String second, int lands) {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        opponent.setLife(4, null);
+        addCards("Mountain", lands, ai);
+        addCard("Grizzly Bears", opponent);
+        SpellAbility sa = addCardToZone(first, ai, forge.game.zone.ZoneType.Hand).getFirstSpellAbility();
+        sa.setActivatingPlayer(ai);
+        if (second != null) {
+            addCardToZone(second, ai, forge.game.zone.ZoneType.Hand);
+        }
+        game.getAction().checkStateEffects(true);
+        // Chaining is randomized in the existing heuristic. Try a fixed seed set.
+        for (int seed = 0; seed < 32; seed++) {
+            forge.util.MyRandom.setRandom(new java.util.Random(seed));
+            if (DamageDealAi.getDamagingSAToChain(ai, sa, sa.getParam("NumDmg")) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    public void testChainTwoShocks() {
+        AssertJUnit.assertTrue("Two affordable Shocks can be chained",
+                canChainDamage("Shock", "Shock", 2));
+    }
+
+    @Test
+    public void testChainRejectsCreatureOnlyDamageForAnyTarget() {
+        AssertJUnit.assertFalse("Flame Slash cannot contribute to face damage from Shock",
+                canChainDamage("Shock", "Flame Slash", 2));
+    }
+
+    @Test
+    public void testChainRejectsUnaffordablePair() {
+        AssertJUnit.assertFalse("One Mountain cannot pay for two Shocks",
+                canChainDamage("Shock", "Shock", 1));
+    }
+
+    @Test
+    public void testChainDoesNotCountSameCardTwice() {
+        AssertJUnit.assertFalse("A single Shock cannot be cast twice",
+                canChainDamage("Shock", null, 2));
+    }
 }

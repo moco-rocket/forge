@@ -13,3 +13,6 @@ To test the patched classes against the matching 2.0.16 desktop release JAR, run
 ## AI regression: resolution-time lethal damage
 DamageDealAi.chooseSingleEntity used to prefer killing a creature even when damage to the opponent would win. The fix prioritizes predicted lethal life damage for one-on-one games, accounting for static damage replacement, prevention, infect and cannot-lose effects. Other heuristic decisions are unchanged.
 Run bash tools/mtg-eval/test-damage-choice.sh RELEASE_DIR TESTNG_JAR [OVERLAY_DIR] to compare the release with the patched classes (TestNG 7.10.2 used for validation). This tests resolution-time entity selection, not all damage spells or complete matches.
+
+## AI regression: damage chaining target compatibility
+DamageDealAi.getDamagingSAToChain mistakenly read both target restrictions from the first spell. The corrected check compares the two spells and requires the second spell's declared target categories to cover those of the first. The regression uses real Shock and Flame Slash cards, two Mountains, and a fixed set of RNG seeds. Affordable pairs of Shocks still work; an incompatible creature-only spell, an unaffordable pair, and a single spell are rejected. This is a conservative script-predicate comparison, not a complete multi-action lethal search.
