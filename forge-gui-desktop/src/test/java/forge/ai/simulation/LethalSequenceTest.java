@@ -63,4 +63,42 @@ public class LethalSequenceTest extends SimulationTest {
         AssertJUnit.assertNotNull(chosen);
         AssertJUnit.assertTrue(GameStateEvaluator.isWinning(picker.getPlan().getFinalScore().value));
     }
+    private void checkSelective(int life, int lands, boolean expected) {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        ai.setTeam(0);
+        opponent.setTeam(1);
+        opponent.setLife(life, null);
+        addCards("Mountain", lands, ai);
+        for (int i = 0; i < 3; i++) {
+            addCardToZone("Lightning Bolt", ai, ZoneType.Hand);
+        }
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStateEffects(true);
+        java.util.Random rng = forge.util.MyRandom.getRandom();
+        SpellAbility chosen = SelectiveLethalSearch.choose(ai);
+        AssertJUnit.assertEquals(expected, chosen != null);
+        AssertJUnit.assertSame(rng, forge.util.MyRandom.getRandom());
+        AssertJUnit.assertEquals(life, opponent.getLife());
+        AssertJUnit.assertEquals(3, ai.getCardsIn(ZoneType.Hand).size());
+        if (chosen != null) {
+            AssertJUnit.assertEquals(opponent, chosen.getTargets().getFirstTargetedPlayer());
+        }
+    }
+
+    @Test
+    public void testSelectiveFindsLethal() {
+        checkSelective(9, 3, true);
+    }
+
+    @Test
+    public void testSelectiveSkipsHighLife() {
+        checkSelective(20, 3, false);
+    }
+
+    @Test
+    public void testSelectiveDoesNotAdoptNonlethal() {
+        checkSelective(10, 3, false);
+    }
 }

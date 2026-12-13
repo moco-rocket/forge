@@ -1738,6 +1738,13 @@ public class AiController {
             return singleSpellAbilityList(simPicker.chooseSpellAbilityToPlay(null));
         }
 
+        if (simMode == AIOption.USE_SELECTIVE_SIMULATION) {
+            SpellAbility lethal = forge.ai.simulation.SelectiveLethalSearch.choose(player);
+            if (lethal != null) {
+                return singleSpellAbilityList(lethal);
+            }
+        }
+
         CardCollection playBeforeLand = CardLists.filter(
                 player.getCardsIn(ZoneType.Hand), CardPredicates.hasSVar("PlayBeforeLandDrop")
         );
