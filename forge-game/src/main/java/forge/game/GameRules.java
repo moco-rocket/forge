@@ -18,6 +18,19 @@ public class GameRules {
     private boolean allowCheatShuffle = false;
     private final Set<GameType> appliedVariants = EnumSet.noneOf(GameType.class);
     private int simTimeout = 120;
+    // Zero means normal play/draw selection. Set only by the headless evaluation CLI.
+    private int simulationStartingSeat = 0;
+
+    public int getSimulationStartingSeat() {
+        return simulationStartingSeat;
+    }
+
+    public void setSimulationStartingSeat(final int seat) {
+        if (seat < 0 || seat > 2) {
+            throw new IllegalArgumentException("Simulation starting seat must be 0, 1 or 2");
+        }
+        simulationStartingSeat = seat;
+    }
 
     // it's a preference, not rule... but I could hardly find a better place for it
     private boolean useGrayText;

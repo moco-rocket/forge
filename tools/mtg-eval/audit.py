@@ -9,6 +9,7 @@ from pathlib import Path
 
 WIN = re.compile(r"^Game Result: Game (\d+) ended in (\d+) ms\. (Ai\((\d+)\)-.+) has won!\s*$")
 DRAW = re.compile(r"^Game Result: Game (\d+) ended in a Draw! Took (\d+) ms\.\s*$")
+START = re.compile(r"^Starting Player: Ai\((\d+)\)-.+\s*$")
 FIRST = re.compile(r"^Turn: Turn 1 \(Ai\((\d+)\)-.+\)\s*$")
 STACK = re.compile(r"^\s*(?:at |Caused by: |Suppressed: )")
 TURN = re.compile(r"^Game Outcome: Turn (\d+)\s*$")
@@ -21,6 +22,9 @@ def parse(log, expected, require_first=False):
     for line in log.splitlines():
         if STACK.match(line) and (line.lstrip().startswith(("Caused by:", "Suppressed:")) or re.match(r"^\s+at [\w.$]+\(", line)):
             raise ValueError("Java exception trace in Forge log")
+        explicit = START.match(line)
+        if explicit:
+            first = int(explicit[1])
         starter = FIRST.match(line)
         if starter and first is None:
             first = int(starter[1])

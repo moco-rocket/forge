@@ -91,6 +91,22 @@ public class SimulateMatch {
             matchSize = Integer.parseInt(params.get("m").get(0));
         }
 
+        final boolean bo2 = params.containsKey("bo2");
+        final boolean independent = params.containsKey("independent");
+        final boolean aiSideboard = params.containsKey("sideboard");
+        final int firstSeat = params.containsKey("first")
+                ? Integer.parseInt(params.get("first").get(0)) : 0;
+        if ((params.containsKey("first") && (firstSeat < 1 || firstSeat > 2))
+                || (bo2 && (independent || params.containsKey("n") || matchSize != 0))
+                || (independent && matchSize != 0)
+                || ((bo2 || independent || firstSeat != 0 || aiSideboard) && params.containsKey("t"))
+                || nGames < 1) {
+            throw new IllegalArgumentException("Invalid evaluation options: -first 1|2, -bo2, -independent, -sideboard");
+        }
+        if (bo2) {
+            nGames = 2;
+        }
+
         boolean outputGamelog = !params.containsKey("q");
 
         // Flat Monte Carlo is a match preference that only the GUI applies (HostedMatch); without this switch a
@@ -187,6 +203,12 @@ public class SimulateMatch {
             }
         }
 
+        if ((bo2 || independent || firstSeat != 0 || aiSideboard)
+                && (type != GameType.Constructed || pp.size() != 2)) {
+            throw new IllegalArgumentException("Evaluation options require two-player Constructed");
+        }
+        rules.setAISideboardingEnabled(aiSideboard);
+
         if (params.containsKey("c")) {
             rules.setSimTimeout(Integer.parseInt(params.get("c").get(0)));
         }
@@ -195,20 +217,56 @@ public class SimulateMatch {
         if (seed != null) {
             sb.append(" seed ").append(seed);
         }
+        if (bo2) {
+            sb.append(" exact BO2");
+        }
+        if (independent) {
+            sb.append(" independent");
+        }
+        if (firstSeat != 0) {
+            sb.append(" initial seat ").append(firstSeat);
+        }
 
         System.out.println(sb);
 
         Match mc = new Match(rules, pp, "Test");
 
-        if (matchSize != 0) {
+        if (bo2) {
+            rules.setSimulationStartingSeat(firstSeat);
+            final Game firstGame = runSingleGame(mc, 0, outputGamelog);
+            // AI always chooses itself to play. If game 1 is drawn, its chooser
+            // retains the choice. Do not treat a timed-out/failed game as a real draw.
+            int nextSeat = 0;
+            if (firstGame.getOutcome().isDraw()) {
+                if (firstGame.getStartingPlayer() == null) {
+                    throw new IllegalStateException("Cannot determine chooser after drawn game");
+                }
+                nextSeat = pp.indexOf(firstGame.getStartingPlayer().getRegisteredPlayer()) + 1;
+                if (nextSeat == 0) {
+                    throw new IllegalStateException("Unknown starting player");
+                }
+            }
+            rules.setSimulationStartingSeat(nextSeat);
+            runSingleGame(mc, 1, outputGamelog);
+        } else if (independent) {
+            rules.setSimulationStartingSeat(firstSeat);
+            for (int iGame = 0; iGame < nGames; iGame++) {
+                for (RegisteredPlayer rp : pp) {
+                    rp.restoreDeck();
+                }
+                runSingleGame(new Match(rules, pp, "Test"), iGame, outputGamelog);
+            }
+        } else if (matchSize != 0) {
             int iGame = 0;
             while (!mc.isMatchOver()) {
                 // play games until the match ends
+                rules.setSimulationStartingSeat(iGame == 0 ? firstSeat : 0);
                 simulateSingleMatch(mc, iGame, outputGamelog);
                 iGame++;
             }
         } else {
             for (int iGame = 0; iGame < nGames; iGame++) {
+                rules.setSimulationStartingSeat(iGame == 0 ? firstSeat : 0);
                 simulateSingleMatch(mc, iGame, outputGamelog);
             }
         }
@@ -234,10 +292,18 @@ public class SimulateMatch {
         System.out.println("\tA - AI profile per player, in the same order as the decks (e.g. -a Default Experimental)");
         System.out.println("\tc - Clock flag. Set the maximum time in seconds before calling the match a draw, defaults to 120.");
         System.out.println("\tmc - Flat Monte Carlo AI refinement for this run, on, max or off (default off in simulations; max = desktop strength). Prints timing statistics at the end when on.");
+        System.out.println("\tfirst - Starting seat (1 or 2) in game one; with -independent, every game.");
+        System.out.println("\tbo2 - Exactly two games in one match; loser chooses next, previous chooser after draw.");
+        System.out.println("\tindependent - New match for every -n game, without prior outcomes or sideboarding.");
+        System.out.println("\tsideboard - Enable existing AI sideboarding between games (off by default).");
         System.out.println("\tq - Quiet flag. Output just the game result, not the entire game log.");
     }
 
     public static void simulateSingleMatch(final Match mc, int iGame, boolean outputGamelog) {
+        runSingleGame(mc, iGame, outputGamelog);
+    }
+
+    private static Game runSingleGame(final Match mc, int iGame, boolean outputGamelog) {
         final StopWatch sw = new StopWatch();
         sw.start();
 
@@ -255,8 +321,9 @@ public class SimulateMatch {
             }, mc.getRules().getSimTimeout(), TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             System.out.println("Stopping slow match as draw");
+            throw new IllegalStateException("Simulation timed out; result invalid", e);
         } catch (Exception | StackOverflowError e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Simulation failed; result invalid", e);
         } finally {
             if (sw.isStarted()) {
                 sw.stop();
@@ -275,12 +342,16 @@ public class SimulateMatch {
             System.out.println(l);
         }
 
+        if (g1.getStartingPlayer() != null) {
+            System.out.printf("Starting Player: %s%n", g1.getStartingPlayer().getName());
+        }
         // If both players life totals to 0 in a single turn, the game should end in a draw
         if (g1.getOutcome().isDraw()) {
             System.out.printf("\nGame Result: Game %d ended in a Draw! Took %d ms.%n", 1 + iGame, sw.getTime());
         } else {
             System.out.printf("\nGame Result: Game %d ended in %d ms. %s has won!\n%n", 1 + iGame, sw.getTime(), g1.getOutcome().getWinningLobbyPlayer().getName());
         }
+        return g1;
     }
 
     private static void simulateTournament(Map<String, List<String>> params, GameRules rules, boolean outputGamelog) {

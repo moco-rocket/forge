@@ -2456,6 +2456,16 @@ public class GameAction {
             return players.get(0);
         }
 
+        // Explicit headless evaluation control, after mandatory variant/card rules.
+        final int simulationSeat = game.getRules().getSimulationStartingSeat();
+        if (simulationSeat != 0) {
+            if (game.getRules().getGameType() != GameType.Constructed
+                    || game.getPlayers().size() != 2) {
+                throw new IllegalStateException("Explicit starting seat requires two-player Constructed");
+            }
+            return game.getPlayers().get(simulationSeat - 1);
+        }
+
         boolean isFirstGame = lastGameOutcome == null;
         if (isFirstGame) {
             goesFirst = Aggregates.random(game.getPlayers());
