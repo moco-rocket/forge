@@ -1,0 +1,9 @@
+seed,first_seat,search,winner_seat,elapsed_ms,attempts,adopted,timeouts,search_ms
+42,1,selective1,2,2872,0,0,0,0
+42,1,selective2,2,3018,0,0,0,0
+42,2,selective1,1,4412,0,0,0,0
+42,2,selective2,1,4390,0,0,0,0
+43,1,selective1,2,4651,0,0,0,0
+43,1,selective2,2,4898,0,0,0,0
+43,2,selective1,2,4028,0,0,0,0
+43,2,selective2,2,4116,0,0,0,0
