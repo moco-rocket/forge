@@ -1023,6 +1023,77 @@ public class DamageDealAi extends DamageAiBase {
         return true;
     }
 
+    // Conservative, deterministic search for two ordinary burn spells. This is a
+    // candidate under the present board state, not a guarantee against responses.
+    static Pair<SpellAbility, Integer> findSimpleLethalPair(Player ai, SpellAbility first, String damage) {
+        final Game game = ai.getGame();
+        final PhaseHandler phase = game.getPhaseHandler();
+        if (game.getPlayers().size() != 2 || !game.getStack().isEmpty()
+                || !phase.isPlayerTurn(ai)
+                || !(phase.is(PhaseType.MAIN1) || phase.is(PhaseType.MAIN2))
+                || !isSimpleFaceDamage(first, damage)) {
+            return null;
+        }
+        final Player opponent = ai.getWeakestOpponent();
+        if (opponent == null || !opponent.canLoseLife() || opponent.cantLoseForZeroOrLessLife()
+                || !first.canTarget(opponent)) {
+            return null;
+        }
+        final int firstDamage = Integer.parseInt(damage);
+        if (firstDamage <= 0 || firstDamage >= opponent.getLife()
+                || ComputerUtilCombat.predictDamageTo(opponent, firstDamage, first.getHostCard(), false) != firstDamage) {
+            return null;
+        }
+
+        for (Card card : ai.getCardsIn(ZoneType.Hand)) {
+            if (card.equals(first.getHostCard())) {
+                continue;
+            }
+            for (SpellAbility second : card.getSpellAbilities()) {
+                final String secondDef = second.getParamOrDefault("NumDmg", "");
+                if (!isSimpleFaceDamage(second, secondDef)) {
+                    continue;
+                }
+                if (second.getActivatingPlayer() == null) {
+                    second.setActivatingPlayer(ai);
+                }
+                if (!second.canPlay() || !second.canTarget(opponent)) {
+                    continue;
+                }
+                final int secondDamage = Integer.parseInt(secondDef);
+                if (secondDamage <= 0 || firstDamage + secondDamage < opponent.getLife()
+                        || ComputerUtilCombat.predictDamageTo(opponent, secondDamage, card, false) != secondDamage
+                        || ComputerUtilCombat.predictDamageTo(opponent, firstDamage + secondDamage,
+                                first.getHostCard(), false) != firstDamage + secondDamage) {
+                    continue;
+                }
+                final ManaCost total = ManaCost.combine(first.getPayCosts().getTotalMana(),
+                        second.getPayCosts().getTotalMana());
+                final SpellAbility combined = second.copyWithDefinedCost(new Cost(total, false));
+                if (ComputerUtilMana.canPayManaCost(combined, ai, 0, false)) {
+                    return Pair.of(second, secondDamage);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSimpleFaceDamage(SpellAbility sa, String damage) {
+        return sa.isSpell() && sa.getApi() == ApiType.DealDamage
+                && sa.getHostCard().isInZone(ZoneType.Hand)
+                && sa.getSubAbility() == null && sa.getParent() == null
+                && !sa.isDividedAsYouChoose() && sa.usesTargeting()
+                && !sa.getTargetRestrictions().isRandomTarget()
+                && sa.getTargetRestrictions().canTgtPlayer() && sa.getTargetRestrictions().canTgtCreature()
+                && sa.getMinTargets() == 1 && sa.getMaxTargets() == 1
+                && !sa.hasParam("TargetingPlayer") && !sa.hasParam("DamageSource")
+                && !sa.hasParam("NoPrevention") && !sa.hasParam("DivideEvenly")
+                && sa.getParamOrDefault("AILogic", "").isEmpty()
+                && !sa.getHostCard().hasKeyword(Keyword.INFECT)
+                && sa.getPayCosts().hasOnlySpecificCostType(CostPartMana.class)
+                && StringUtils.isNumeric(damage);
+    }
+
     // Returns a pair of a SpellAbility (APIType DealDamage or Pump) and damage/debuff amount
     // The returned spell ability can be chained to "sa" to deal more damage (enough mana is available to cast both
     // and can be properly reserved).
@@ -1042,6 +1113,11 @@ public class DamageDealAi extends DamageAiBase {
         // chaining to this could miscalculate
         if (sa.isDividedAsYouChoose()) {
             return null;
+        }
+
+        Pair<SpellAbility, Integer> lethal = findSimpleLethalPair(ai, sa, damage);
+        if (lethal != null) {
+            return lethal;
         }
 
         Game game = ai.getGame();

@@ -260,4 +260,68 @@ public class DamageDealAiTest extends AITest {
         AssertJUnit.assertFalse("A single Shock cannot be cast twice",
                 canChainDamage("Shock", null, 2));
     }
+    @Test
+    public void testLethalPairDoesNotDependOnRandomGate() {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        opponent.setLife(6, null);
+        addCards("Mountain", 2, ai);
+        addCard("Grizzly Bears", opponent);
+        SpellAbility first = addCardToZone("Lightning Bolt", ai, forge.game.zone.ZoneType.Hand).getFirstSpellAbility();
+        first.setActivatingPlayer(ai);
+        addCardToZone("Lightning Bolt", ai, forge.game.zone.ZoneType.Hand);
+        game.getAction().checkStateEffects(true);
+        for (int seed = 0; seed < 32; seed++) {
+            forge.util.MyRandom.setRandom(new java.util.Random(seed));
+            AssertJUnit.assertNotNull("Lethal pair must be considered for seed " + seed,
+                    DamageDealAi.getDamagingSAToChain(ai, first, "3"));
+        }
+    }
+    private void checkSimpleLethalPair(String protection, int lands, int life, boolean expected) {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        opponent.setLife(life, null);
+        addCards("Mountain", lands, ai);
+        addCard("Grizzly Bears", opponent);
+        if (protection != null) {
+            addCard(protection, opponent);
+        }
+        SpellAbility first = addCardToZone("Lightning Bolt", ai, forge.game.zone.ZoneType.Hand).getFirstSpellAbility();
+        first.setActivatingPlayer(ai);
+        addCardToZone("Lightning Bolt", ai, forge.game.zone.ZoneType.Hand);
+        game.getAction().checkStateEffects(true);
+        AssertJUnit.assertEquals(expected, DamageDealAi.findSimpleLethalPair(ai, first, "3") != null);
+        if (expected) {
+            forge.util.MyRandom.setRandom(new java.util.Random(1));
+            AssertJUnit.assertTrue(new DamageDealAi().canPlay(ai, first).willingToPlay());
+            AssertJUnit.assertTrue("First spell should target the opponent", first.getTargets().contains(opponent));
+        }
+    }
+
+    @Test
+    public void testLethalPairTargetsOpponent() {
+        checkSimpleLethalPair(null, 2, 6, true);
+    }
+
+    @Test
+    public void testLethalPairRejectsInsufficientMana() {
+        checkSimpleLethalPair(null, 1, 6, false);
+    }
+
+    @Test
+    public void testLethalPairRejectsInsufficientDamage() {
+        checkSimpleLethalPair(null, 2, 7, false);
+    }
+
+    @Test
+    public void testLethalPairRejectsPrevention() {
+        checkSimpleLethalPair("Glacial Chasm", 2, 6, false);
+    }
+
+    @Test
+    public void testLethalPairRejectsCannotLose() {
+        checkSimpleLethalPair("Platinum Angel", 2, 6, false);
+    }
 }
