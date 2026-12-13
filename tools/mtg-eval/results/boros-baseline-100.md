@@ -1,0 +1,4 @@
+# 100-game Boros baseline
+Engine: defabbff4a4faf6b18ab3cfc853a1b6a47708e3b (Forge 2.0.16 overlay, batched JVM). Baseline deck stored privately in Vercel, SHA256 afc0e4fce0687bff7097e361fa3b20bdb99e1129d3bd6e5595770d06a57f9e0c; opponent boros-giox.dck, SHA256 3b5a332a97e2a86702f9d028063523935d4b786800a3d3fc79fd8c08042e6ba2.
+25 seeds 46-70, both internal seats and both starting seats, heuristic AI, no sideboarding, five batches of 20 independent games. All 100 passed the batch parser, and archived logs were revalidated after the exception check was strengthened.
+70 wins, 30 losses; on play 40/50, on draw 30/50. Total measured batch wall time 202.386 seconds. These four games per seed are potentially correlated. The result is an engine-specific baseline against one published Boros list, not an actual player win rate. Full state/trace independence across jobs remains unproven.
