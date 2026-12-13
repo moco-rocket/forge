@@ -9,6 +9,8 @@ import org.apache.commons.lang3.time.StopWatch;
 
 import forge.LobbyPlayer;
 import forge.ai.AiProfileUtil;
+import forge.ai.AIOption;
+import forge.gui.GuiBase;
 import forge.ai.simulation.FlatMonteCarloStats;
 import forge.deck.Deck;
 import forge.deck.DeckGroup;
@@ -128,6 +130,13 @@ public class SimulateMatch {
                 return;
             }
         }
+        // Opt-in native sequence-search AI, independently selectable by seat.
+        final String search = params.containsKey("search")
+                ? params.get("search").get(0) : "off";
+        if (!Set.of("off", "1", "2", "both").contains(search)
+                || (!search.equals("off") && (params.containsKey("t") || Boolean.TRUE.equals(flatMonteCarlo)))) {
+            throw new IllegalArgumentException("-search off|1|2|both requires a non-tournament run without -mc on/max");
+        }
         FlatMonteCarloStats.reset();
 
         Long seed = null;
@@ -197,7 +206,12 @@ public class SimulateMatch {
                 } else {
                     rp = new RegisteredPlayer(d);
                 }
-                rp.setPlayer(GamePlayerUtil.createAiPlayer(name, i - 1, profile));
+                final int sleeveCount = GuiBase.getInterface().getSleevesCount();
+                final int sleeve = sleeveCount == 0 ? 0 : MyRandom.getRandom().nextInt(sleeveCount);
+                final boolean fullSearch = search.equals("both") || search.equals(String.valueOf(i));
+                rp.setPlayer(GamePlayerUtil.createAiPlayer(name, i - 1, sleeve,
+                        fullSearch ? EnumSet.of(AIOption.USE_FULL_SIMULATION) : null, profile));
+                System.out.println("AI Mode: " + name + " = " + (fullSearch ? "sequence-search" : "heuristic"));
                 pp.add(rp);
                 i++;
             }
@@ -206,6 +220,9 @@ public class SimulateMatch {
         if ((bo2 || independent || firstSeat != 0 || aiSideboard)
                 && (type != GameType.Constructed || pp.size() != 2)) {
             throw new IllegalArgumentException("Evaluation options require two-player Constructed");
+        }
+        if (!search.equals("off") && (type != GameType.Constructed || pp.size() != 2)) {
+            throw new IllegalArgumentException("-search requires two-player Constructed");
         }
         rules.setAISideboardingEnabled(aiSideboard);
 
@@ -292,6 +309,7 @@ public class SimulateMatch {
         System.out.println("\tA - AI profile per player, in the same order as the decks (e.g. -a Default Experimental)");
         System.out.println("\tc - Clock flag. Set the maximum time in seconds before calling the match a draw, defaults to 120.");
         System.out.println("\tmc - Flat Monte Carlo AI refinement for this run, on, max or off (default off in simulations; max = desktop strength). Prints timing statistics at the end when on.");
+        System.out.println("\tsearch - Native sequence-search AI for seat 1, 2, both, or off (default).");
         System.out.println("\tfirst - Starting seat (1 or 2) in game one; with -independent, every game.");
         System.out.println("\tbo2 - Exactly two games in one match; loser chooses next, previous chooser after draw.");
         System.out.println("\tindependent - New match for every -n game, without prior outcomes or sideboarding.");

@@ -19,3 +19,9 @@ DamageDealAi.getDamagingSAToChain mistakenly read both target restrictions from 
 
 ## AI regression: deterministic two-spell lethal candidates
 Before the random chaining gate, search for an affordable pair of simple fixed-damage, single-target burn spells from hand during the AI's main phase with an empty stack. Both must legally target the opponent; the static damage prediction must equal the printed damage individually and in aggregate, and the opponent must be able to lose from life loss. Complex costs/effects remain on the existing path. The tests reproduce the missed pair of Lightning Bolts at seed 1, verify seeds 0 through 31, verify the first spell's actual target decision, and reject insufficient mana, insufficient damage, Glacial Chasm and Platinum Angel in the deterministic search. This is a two-spell candidate search under the current board state, not a guarantee of resolution or an exhaustive lethal search; the existing heuristic and approximate mana reservation are still used for execution.
+
+## Native sequence-search experiment
+
+Use -search 1, -search 2, -search both, or -search off (default) with the patched CLI to select Forge's existing full simulation AI by seat. This mode is mutually exclusive with -mc on/max and restricted to two-player Constructed. It uses the existing game copier, spell choice enumeration, depth-limited planning and combat evaluation, not a new rules engine. Opponent responses and hidden information are not exhaustively searched.
+
+Run bash tools/mtg-eval/test-lethal-sequence.sh RELEASE_DIR TESTNG_JAR OVERLAY_DIR for the three-Bolt and Slickshot Show-Off + two Shock regression scenarios. These verify a winning search score/plan, not full execution of all actions in the original game. The smoke match with seed 42, first seat 1, ended in white victory in both modes: search seat 1 took 19460 ms, heuristic took 2686 ms. A single match is not a win-rate estimate.

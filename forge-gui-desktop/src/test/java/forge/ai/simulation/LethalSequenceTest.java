@@ -1,0 +1,66 @@
+package forge.ai.simulation;
+
+import forge.game.Game;
+import forge.game.card.Card;
+import forge.game.player.Player;
+import forge.game.phase.PhaseType;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+import org.testng.AssertJUnit;
+import org.testng.annotations.Test;
+
+public class LethalSequenceTest extends SimulationTest {
+    @Test
+    public void testThreeBoltPlan() {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        ai.setTeam(0);
+        opponent.setTeam(1);
+        opponent.setLife(9, null);
+        addCards("Mountain", 3, ai);
+        for (int i = 0; i < 3; i++) {
+            addCardToZone("Lightning Bolt", ai, ZoneType.Hand);
+        }
+        addCard("Grizzly Bears", opponent);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        game.getAction().checkStateEffects(true);
+        SpellAbilityPicker picker = new SpellAbilityPicker(ai);
+        SpellAbility chosen = picker.chooseSpellAbilityToPlay(null);
+        AssertJUnit.assertNotNull(chosen);
+        AssertJUnit.assertEquals(opponent, chosen.getTargets().getFirstTargetedPlayer());
+        AssertJUnit.assertTrue(GameStateEvaluator.isWinning(picker.getPlan().getFinalScore().value));
+        AssertJUnit.assertEquals(3, picker.getPlan().getDecisions().size());
+        AssertJUnit.assertEquals(9, opponent.getLife());
+        AssertJUnit.assertEquals(3, ai.getCardsIn(ZoneType.Hand).size());
+        System.out.println("Three-bolt winning plan; simulations=" + picker.getNumSimulations());
+    }
+    @Test
+    public void testSlickshotCombatPlan() {
+        Game game = initAndCreateGame();
+        Player ai = game.getPlayers().get(1);
+        Player opponent = game.getPlayers().get(0);
+        ai.setTeam(0);
+        opponent.setTeam(1);
+        opponent.setLife(9, null);
+        addCards("Mountain", 2, ai);
+        Card attacker = addCard("Slickshot Show-Off", ai);
+        attacker.setSickness(false);
+        addCardToZone("Shock", ai, ZoneType.Hand);
+        addCardToZone("Shock", ai, ZoneType.Hand);
+        addCard("Grizzly Bears", opponent);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+        SpellAbilityPicker picker = new SpellAbilityPicker(ai);
+        SpellAbility chosen = picker.chooseSpellAbilityToPlay(null);
+        System.out.println("Slickshot chosen=" + chosen + "; plan=" + picker.getPlan() + "; simulations=" + picker.getNumSimulations());
+        // Waiting until blocks is valid if the search then finds lethal.
+        if (chosen == null) {
+            game.getPhaseHandler().devAdvanceToPhase(PhaseType.COMBAT_DECLARE_BLOCKERS,
+                    () -> GameSimulator.resolveStack(game, opponent));
+            chosen = picker.chooseSpellAbilityToPlay(null);
+        }
+        AssertJUnit.assertNotNull(chosen);
+        AssertJUnit.assertTrue(GameStateEvaluator.isWinning(picker.getPlan().getFinalScore().value));
+    }
+}
