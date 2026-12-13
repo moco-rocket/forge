@@ -1,0 +1,4 @@
+# Initial card-swap screening
+Engine: ba71be79511b61818ee5e6f1693e67dfdf1a0e5b. Matched baseline: meta-baseline-01.csv. Opponent: boros-giox.dck, original 60 main cards, no sideboarding. Both seeds 42/43, both internal seats, both starting seats, heuristic AI, fresh independent games.
+Each variant replaces two Boltwaves with two copies of Fire Magic or Torch the Tower. No other main or sideboard changes. Exact private input SHA256: Fire Magic 40056b03f122b51cb967076c1a21626a1e97f1dec9f9e038021a8562414b765d; Torch the Tower cea73c5c11ced6a324e41e9d7b53afa4002f26040b3d8f00ff187211d64a4a5a.
+All 16 variant games valid. Baseline 4/8; Fire Magic 5/8 (2 improvements, 1 regression); Torch the Tower 7/8 (3 improvements, 0 regressions). Screening on existing seeds, not independent validation. Shared RNG seed does not guarantee identical draws after changes. Card rules and AI accuracy remain incompletely validated.
